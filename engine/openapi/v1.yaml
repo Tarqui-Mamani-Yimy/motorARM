@@ -157,6 +157,7 @@ paths:
                   forecast_weekly_demand_mean: 48
                   forecast_weekly_demand_p10: 35
                   forecast_weekly_demand_p90: 60
+                  forecast_method: flat
                   lead_time_days_mean: 6.4
                 warnings: []
         "422":
@@ -420,6 +421,14 @@ components:
           type: number
         forecast_weekly_demand_p90:
           type: number
+        forecast_method:
+          type: string
+          enum: [flat, trend, seasonal, trend+seasonal]
+          description: |
+            How the forecast was built. `trend` is used only when the slope over the last 26
+            weeks is statistically distinguishable from zero (damped). `seasonal` needs at least
+            two years of weekly history and a material yearly pattern. `flat` is the mean of the
+            last 26 weeks. The `forecast_weekly_demand_*` numbers are averages over the horizon.
         lead_time_days_mean:
           type: number
     Error:

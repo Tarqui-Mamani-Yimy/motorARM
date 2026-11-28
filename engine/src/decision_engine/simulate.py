@@ -34,20 +34,21 @@ class Metrics:
 def draw_scenarios(
     rng: np.random.Generator,
     *,
-    mean: float,
-    std: float,
+    weekly_means: np.ndarray,
+    cv: float,
     lead_time_samples: list[float],
     scenarios: int,
     horizon_weeks: int,
 ) -> Scenarios:
-    if mean <= 0:
-        demand = np.zeros((scenarios, horizon_weeks))
-    elif std <= 0:
-        demand = np.full((scenarios, horizon_weeks), mean)
+    """Gamma demand per week: mean from the forecast, spread from a common coefficient of variation."""
+    means = np.asarray(weekly_means, dtype=float)
+    if cv <= 0 or not np.any(means > 0):
+        demand = np.tile(np.maximum(means, 0.0), (scenarios, 1))
     else:
-        shape = (mean / std) ** 2
-        scale = std**2 / mean
+        shape = 1.0 / cv**2
+        scale = np.where(means > 0, means * cv**2, 1.0)
         demand = rng.gamma(shape, scale, size=(scenarios, horizon_weeks))
+        demand = np.where(means > 0, demand, 0.0)
     lead_days = rng.choice(np.asarray(lead_time_samples, dtype=float), size=scenarios)
     return Scenarios(demand=demand, lead_days=lead_days)
 

@@ -76,8 +76,10 @@ def evaluate_replenishment(req: ReplenishmentRequest) -> dict:
             {"weeks_received": len(weeks), "weeks_required": MIN_HISTORY_WEEKS},
         )
 
-    forecast = forecast_weekly_demand([w.qty for w in weeks])
     params = req.params
+    forecast = forecast_weekly_demand(
+        [(w.week_start, w.qty) for w in weeks], req.as_of, params.horizon_weeks
+    )
     state = req.current_state
     start_stock = max(0.0, state.on_hand - state.reserved)
     position = start_stock + sum(o.qty for o in state.on_order)
@@ -97,8 +99,8 @@ def evaluate_replenishment(req: ReplenishmentRequest) -> dict:
     lead_samples = req.history.lead_time_days_samples
     scenarios = draw_scenarios(
         rng,
-        mean=forecast.mean,
-        std=forecast.std,
+        weekly_means=np.asarray(forecast.weekly_means),
+        cv=forecast.cv,
         lead_time_samples=lead_samples,
         scenarios=params.scenarios,
         horizon_weeks=params.horizon_weeks,
@@ -167,6 +169,7 @@ def evaluate_replenishment(req: ReplenishmentRequest) -> dict:
             "forecast_weekly_demand_mean": round(forecast.mean, 2),
             "forecast_weekly_demand_p10": round(forecast.p10, 2),
             "forecast_weekly_demand_p90": round(forecast.p90, 2),
+            "forecast_method": forecast.method,
             "lead_time_days_mean": round(float(np.mean(lead_samples)), 2),
         },
         "warnings": warnings,
