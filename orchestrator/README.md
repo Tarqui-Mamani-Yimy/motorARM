@@ -33,6 +33,20 @@ python3 -m venv .venv
 RUN_LIVE_BEDROCK=1 .venv/bin/python -m pytest tests/test_live_bedrock.py   # real Bedrock calls
 ```
 
+## Evaluation
+
+`eval/phrases.jsonl` holds 100 Spanish phrases (direct, colloquial, spoken numbers, typos,
+ambiguous, unknown items, out of scope, prompt-injection attempts) with the expected outcome.
+
+```bash
+.venv/bin/python eval/run_eval.py resolver   # offline: item matching only, from each phrase's ideal query
+.venv/bin/python eval/run_eval.py full       # real Bedrock + real engine: extraction and matching
+```
+
+The set was written alongside the code, so a high `resolver` score is not an independent
+measurement. Add phrases from real users when available. Tests gate the offline score
+(>= 95%) and require that unknown or ambiguous items are never resolved to a guess.
+
 ## Bedrock notes
 
 - Models are invoked through inference profiles: `us.anthropic.claude-sonnet-5-5` (default).
@@ -46,4 +60,4 @@ RUN_LIVE_BEDROCK=1 .venv/bin/python -m pytest tests/test_live_bedrock.py   # rea
 - No voice (speech-to-text / text-to-speech).
 - No ERPNext client: only `FixtureERP`.
 - No draft creation in the ERP and no audit log.
-- The 100-phrase evaluation set that measures interpretation accuracy.
+- A `full` evaluation run with a real LLM (blocked by the AWS billing issue below).

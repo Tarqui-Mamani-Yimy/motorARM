@@ -91,6 +91,17 @@ def test_an_ambiguous_item_asks_for_clarification_without_calling_the_engine():
     assert engine.requests == []
 
 
+def test_a_single_partial_match_asks_for_confirmation_instead_of_guessing():
+    llm = FakeLLM(tool_call("cinta de 48 milímetros"))
+    orchestrator, engine = make(llm)
+    reply = orchestrator.handle("¿La cinta de 48 milímetros la pido ya?")
+    assert reply.kind == "clarification"
+    assert reply.text.startswith("¿Te refieres a")
+    assert "Cinta de embalaje 48mm" in reply.text
+    assert "varios" not in reply.text
+    assert engine.requests == []
+
+
 def test_an_unknown_item_is_reported_without_calling_the_engine():
     llm = FakeLLM(tool_call("zapatos de seguridad"))
     orchestrator, engine = make(llm)

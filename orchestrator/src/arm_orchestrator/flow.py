@@ -114,6 +114,8 @@ class Orchestrator:
                 f"No encontré ningún artículo parecido a «{query}». ¿Puedes repetir el nombre o el código?",
             )
         if resolution.status == "ambiguous":
+            if len(resolution.candidates) == 1:
+                return Reply("clarification", f"¿Te refieres a {resolution.item.item_name}?")
             names = ", ".join(item.item_name for item in resolution.candidates)
             return Reply("clarification", f"Encontré varios artículos parecidos: {names}. ¿Cuál de ellos?")
 
