@@ -85,7 +85,7 @@ def evaluate_replenishment(req: ReplenishmentRequest) -> dict:
     position = start_stock + sum(o.qty for o in state.on_order)
 
     orders, warnings = generate_orders(
-        mean_weekly=forecast.mean,
+        weekly_means=forecast.weekly_means,
         position=position,
         unit_cost=req.costs.unit_cost,
         constraints=req.constraints,

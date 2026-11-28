@@ -13,8 +13,8 @@ class Strict(BaseModel):
 
 
 class Item(Strict):
-    item_id: str
-    uom: str
+    item_id: str = Field(min_length=1, max_length=140)
+    uom: str = Field(min_length=1, max_length=40)
 
 
 class OnOrder(Strict):
@@ -25,7 +25,7 @@ class OnOrder(Strict):
 class CurrentState(Strict):
     on_hand: NonNegative
     reserved: NonNegative = 0
-    on_order: list[OnOrder]
+    on_order: list[OnOrder] = Field(max_length=200)
 
 
 class WeeklyDemand(Strict):
@@ -34,8 +34,8 @@ class WeeklyDemand(Strict):
 
 
 class History(Strict):
-    weekly_demand: list[WeeklyDemand]
-    lead_time_days_samples: list[NonNegative] = Field(min_length=1)
+    weekly_demand: list[WeeklyDemand] = Field(max_length=1040)
+    lead_time_days_samples: list[NonNegative] = Field(min_length=1, max_length=2000)
 
 
 class Costs(Strict):
@@ -60,7 +60,7 @@ class Params(Strict):
 
 
 class ReplenishmentRequest(Strict):
-    request_id: str
+    request_id: str = Field(min_length=1, max_length=128)
     as_of: date
     currency: str = Field(min_length=3, max_length=3)
     item: Item

@@ -1,0 +1,16 @@
+# Local run / reference for the deployment team:  docker compose up --build
+services:
+  engine:
+    build: .
+    image: arm-decision-engine:local
+    ports:
+      - "8000:8000"
+    environment:
+      # Empty = no authentication (local only). Set a long random value in any shared environment.
+      ARM_ENGINE_API_KEY: "${ARM_ENGINE_API_KEY:-}"
+      ARM_ENGINE_LOG_LEVEL: "${ARM_ENGINE_LOG_LEVEL:-INFO}"
+      WEB_CONCURRENCY: "${WEB_CONCURRENCY:-2}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped

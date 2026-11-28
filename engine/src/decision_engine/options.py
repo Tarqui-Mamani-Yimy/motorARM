@@ -1,6 +1,7 @@
 """Candidate order generation. `no_order` is added by the service, not here."""
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from .errors import EngineError
@@ -25,9 +26,16 @@ def _floor_to(value: float, step: float) -> float:
     return math.floor(round(value / step, 9)) * step
 
 
+def _demand_over(weekly_means: Sequence[float], weeks: int) -> float:
+    """Forecast demand of the next `weeks` weeks; beyond the forecast horizon, repeat its average."""
+    known = list(weekly_means[:weeks])
+    average = sum(weekly_means) / len(weekly_means)
+    return sum(known) + average * (weeks - len(known))
+
+
 def generate_orders(
     *,
-    mean_weekly: float,
+    weekly_means: Sequence[float],
     position: float,
     unit_cost: float,
     constraints: Constraints,
@@ -74,9 +82,9 @@ def generate_orders(
     cap_qty = _floor_to(cap, step) if math.isfinite(cap) else math.inf
 
     quantities: set[float] = set()
-    if mean_weekly > 0:
+    if any(m > 0 for m in weekly_means):
         for weeks in COVER_WEEKS:
-            qty = max(_ceil_to(weeks * mean_weekly, step), smallest)
+            qty = max(_ceil_to(_demand_over(weekly_means, weeks), step), smallest)
             quantities.add(min(qty, cap_qty))
 
     delays = [d for d in ORDER_DELAYS_DAYS if d < horizon_weeks * 7]

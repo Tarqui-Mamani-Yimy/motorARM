@@ -55,3 +55,7 @@ seasonal, random walk) and compares the forecast with the old flat baseline. It 
 mechanics and calibrates thresholds (`TREND_T_THRESHOLD`, `SEASONAL_*`, `UNCERTAINTY_INFLATION` in
 `forecast.py`); it says nothing about real demand. Re-run it on real history before trusting them.
 A small version runs in `tests/test_backtest_gate.py`.
+
+## Deployment
+
+See `DEPLOY.md`: container image, environment variables, health check and a post-deploy smoke test (`scripts/smoke_test.py`).

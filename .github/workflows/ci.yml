@@ -12,6 +12,9 @@ permissions:
 jobs:
   engine:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.13"]
     defaults:
       run:
         working-directory: engine
@@ -19,14 +22,30 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: ${{ matrix.python-version }}
           cache: pip
           cache-dependency-path: engine/pyproject.toml
       - run: pip install -e '.[dev]'
       - run: python -m pytest -q
 
+  engine-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build -t arm-decision-engine engine/
+      - name: Run it and smoke test it
+        run: |
+          docker run -d --name engine -p 8000:8000 -e ARM_ENGINE_API_KEY=ci-key arm-decision-engine
+          for i in $(seq 1 30); do curl -sf localhost:8000/v1/health && break; sleep 1; done
+          ARM_ENGINE_API_KEY=ci-key python3 engine/scripts/smoke_test.py http://localhost:8000
+          docker logs engine
+
   orchestrator:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.13"]
     defaults:
       run:
         working-directory: orchestrator
@@ -34,7 +53,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: ${{ matrix.python-version }}
           cache: pip
           cache-dependency-path: |
             orchestrator/pyproject.toml

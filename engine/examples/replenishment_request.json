@@ -1,0 +1,120 @@
+{
+  "request_id": "7b1c2d3e-0000-4000-8000-000000000001",
+  "as_of": "2026-11-28",
+  "currency": "USD",
+  "item": {
+    "item_id": "PE-200",
+    "uom": "kg"
+  },
+  "current_state": {
+    "on_hand": 120,
+    "reserved": 0,
+    "on_order": [
+      {
+        "qty": 100,
+        "expected_date": "2026-12-03"
+      }
+    ]
+  },
+  "history": {
+    "weekly_demand": [
+      {
+        "week_start": "2026-07-20",
+        "qty": 44
+      },
+      {
+        "week_start": "2026-07-27",
+        "qty": 51
+      },
+      {
+        "week_start": "2026-08-03",
+        "qty": 47
+      },
+      {
+        "week_start": "2026-08-10",
+        "qty": 53
+      },
+      {
+        "week_start": "2026-08-17",
+        "qty": 46
+      },
+      {
+        "week_start": "2026-08-24",
+        "qty": 49
+      },
+      {
+        "week_start": "2026-08-31",
+        "qty": 52
+      },
+      {
+        "week_start": "2026-09-07",
+        "qty": 45
+      },
+      {
+        "week_start": "2026-09-14",
+        "qty": 50
+      },
+      {
+        "week_start": "2026-09-21",
+        "qty": 48
+      },
+      {
+        "week_start": "2026-09-28",
+        "qty": 43
+      },
+      {
+        "week_start": "2026-10-05",
+        "qty": 55
+      },
+      {
+        "week_start": "2026-10-12",
+        "qty": 47
+      },
+      {
+        "week_start": "2026-10-19",
+        "qty": 49
+      },
+      {
+        "week_start": "2026-10-26",
+        "qty": 46
+      },
+      {
+        "week_start": "2026-11-02",
+        "qty": 51
+      },
+      {
+        "week_start": "2026-11-09",
+        "qty": 48
+      },
+      {
+        "week_start": "2026-11-16",
+        "qty": 50
+      }
+    ],
+    "lead_time_days_samples": [
+      5,
+      6,
+      7,
+      6,
+      8
+    ]
+  },
+  "costs": {
+    "unit_cost": 10.5,
+    "holding_cost_per_unit_per_week": 0.2,
+    "stockout_cost_per_unit": 4.0,
+    "ordering_cost_per_order": 25.0
+  },
+  "constraints": {
+    "min_order_qty": 50,
+    "order_multiple": 10,
+    "max_budget": 5000,
+    "max_stock": 900,
+    "min_service_level": 0.9
+  },
+  "params": {
+    "horizon_weeks": 12,
+    "scenarios": 1000,
+    "seed": 42
+  }
+}

@@ -11,3 +11,5 @@ The engine contract (`engine/openapi/v1.yaml`) is the only thing the two share: 
 tests read it to validate the requests it builds.
 
 Each project has its own virtualenv and README. Work happens on the `YIMY` branch.
+
+To deploy the engine, see `engine/DEPLOY.md` (Docker image, environment variables, health check, smoke test).
