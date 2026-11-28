@@ -4,7 +4,7 @@ from math import pi, sin
 import numpy as np
 import pytest
 
-from decision_engine.forecast import forecast_weekly_demand
+from decision_engine.forecast import UNCERTAINTY_INFLATION, forecast_weekly_demand
 
 AS_OF = date(2026, 11, 30)
 HORIZON = 12
@@ -37,13 +37,13 @@ def seasonal_history(as_of, years, amplitude=0.4, base=100.0, cv=0.03, seed=2):
     return out
 
 
-def test_flat_history_keeps_the_plain_mean_and_spread():
+def test_flat_history_keeps_the_plain_mean_and_an_inflated_spread():
     quantities = noisy(50, 20)
     result = forecast(quantities)
     recent = np.asarray(quantities)
     assert result.method == "flat"
     assert result.mean == pytest.approx(recent.mean())
-    assert result.std == pytest.approx(recent.std(ddof=1))
+    assert result.std == pytest.approx(recent.std(ddof=1) * UNCERTAINTY_INFLATION)
     assert len(result.weekly_means) == HORIZON
     assert all(m == pytest.approx(recent.mean()) for m in result.weekly_means)
 
@@ -138,3 +138,11 @@ def test_a_rising_series_changes_the_decision_and_the_contract_still_validates()
         rising_body["assumptions"]["forecast_weekly_demand_mean"]
         > flat_body["assumptions"]["forecast_weekly_demand_mean"]
     )
+
+
+@pytest.mark.parametrize("seed", range(8))
+def test_noisy_flat_history_is_not_mistaken_for_seasonal(seed):
+    as_of = date(2026, 3, 30)
+    rng = np.random.default_rng(seed)
+    history = [float(rng.gamma(11, 100 / 11)) for _ in range(208)]  # cv about 0.3
+    assert "seasonal" not in forecast(history, as_of=as_of).method

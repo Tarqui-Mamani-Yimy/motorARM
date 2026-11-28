@@ -47,3 +47,11 @@ The tests validate every response against the schemas in `openapi/v1.yaml`.
 - Unmet demand is assumed lost (no backorders).
 - One item per request.
 - The minimum history (12 weeks) is a provisional value.
+
+## Forecast backtest
+
+`python backtest/run_backtest.py` runs a rolling-origin backtest on synthetic series (flat, trends,
+seasonal, random walk) and compares the forecast with the old flat baseline. It validates the
+mechanics and calibrates thresholds (`TREND_T_THRESHOLD`, `SEASONAL_*`, `UNCERTAINTY_INFLATION` in
+`forecast.py`); it says nothing about real demand. Re-run it on real history before trusting them.
+A small version runs in `tests/test_backtest_gate.py`.

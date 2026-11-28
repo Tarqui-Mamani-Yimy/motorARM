@@ -7,7 +7,7 @@ Steps (all deterministic):
 2. Level and trend: ordinary least squares over the last `FORECAST_WINDOW_WEEKS` of the
    deseasonalized series. The slope is used only if it is statistically distinguishable from
    zero (|t| >= `TREND_T_THRESHOLD`), and it is damped so it does not explode over a long horizon.
-3. Spread: residual coefficient of variation, applied to each week's mean.
+3. Spread: residual coefficient of variation (inflated, see UNCERTAINTY_INFLATION), applied to each week's mean.
 
 With no trend and no seasonality this reduces to the mean and standard deviation of the last
 26 weeks, which is what the engine did before.
@@ -19,13 +19,18 @@ from datetime import date, timedelta
 import numpy as np
 
 FORECAST_WINDOW_WEEKS = 26
-TREND_T_THRESHOLD = 2.0
+TREND_T_THRESHOLD = 2.5
 TREND_DAMPING = 0.9
 SEASONAL_MIN_WEEKS = 104
 SEASONAL_MIN_STD = 0.08
+SEASONAL_SNR = 2.5  # profile spread must exceed this many standard errors of pure noise
 SEASONAL_CLIP = (0.4, 2.5)
 SEASONAL_SMOOTH_BUCKETS = 1  # each bucket also uses its neighbours, circularly
 BUCKETS = 53
+# Residual spread measured in-sample understates out-of-sample error (the level drifts, the
+# estimate itself is noisy). Backtests on synthetic series gave p10-p90 coverage of 67-77% against
+# the 80% target; 1.2 brings the average over series types to about 80%. Re-check on real data.
+UNCERTAINTY_INFLATION = 1.2
 Z_90 = 1.2815515655446004  # standard normal quantile for 10% / 90%
 
 
@@ -56,13 +61,23 @@ def _seasonal_profile(starts: list[date], qty: np.ndarray) -> np.ndarray | None:
             ratios[i] = qty[i] / average
     buckets = np.array([_bucket(d) for d in starts])
     profile = np.ones(BUCKETS)
+    counts = np.zeros(BUCKETS)
     for b in range(BUCKETS):
         near = [(b + k) % BUCKETS for k in range(-SEASONAL_SMOOTH_BUCKETS, SEASONAL_SMOOTH_BUCKETS + 1)]
         values = ratios[np.isin(buckets, near) & ~np.isnan(ratios)]
         if len(values) >= 4:
             profile[b] = values.mean()
+            counts[b] = len(values)
     profile = np.clip(profile / profile.mean(), *SEASONAL_CLIP)
-    if profile.std() < SEASONAL_MIN_STD:
+
+    # Noise floor: the ratios' own spread says how large a profile can look by chance.
+    valid = ~np.isnan(ratios)
+    if valid.sum() < 2 or counts.max() < 4:
+        return None
+    fitted = profile[buckets]
+    noise = float(np.nanstd(ratios - fitted))
+    standard_error = noise / np.sqrt(counts[counts > 0].mean())
+    if profile.std() < max(SEASONAL_MIN_STD, SEASONAL_SNR * standard_error):
         return None
     return profile
 
@@ -121,6 +136,7 @@ def forecast_weekly_demand(
         cv = std / z.mean() if z.mean() > 0 else 0.0
         method = "flat"
 
+    cv = cv * UNCERTAINTY_INFLATION
     seasonal = profile is not None
     weekly = base * np.array([index(d) for d in future_days])
     if seasonal:
