@@ -1,0 +1,421 @@
+openapi: 3.1.0
+info:
+  title: Decision Engine API
+  version: 1.0.0
+  description: |
+    Contract between the ARM orchestrator (or any client) and the decision engine.
+
+    Rules of the contract:
+    - The engine knows nothing about ERPNext. `item_id` and `supplier_id` are opaque strings.
+    - The client sends the data (history + current state + costs + constraints); the engine
+      never calls back to the ERP.
+    - Every number shown to a user must come from this response. The response carries raw
+      numbers only (no formatted strings, no units inside strings), so a deterministic
+      normalizer can turn them into spoken words.
+    - Dates are ISO 8601 (`YYYY-MM-DD`). Probabilities are in [0, 1]. Money uses the
+      `currency` code echoed in the response; the engine does no currency conversion.
+    - Breaking changes ship under a new path prefix (`/v2/...`); `/v1` only gets additive,
+      optional fields.
+servers:
+  - url: http://localhost:8000
+    description: Local development
+paths:
+  /v1/health:
+    get:
+      operationId: getHealth
+      summary: Liveness check
+      responses:
+        "200":
+          description: Service is up
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, engine_version]
+                properties:
+                  status:
+                    type: string
+                    const: ok
+                  engine_version:
+                    type: string
+  /v1/decisions/replenishment:
+    post:
+      operationId: evaluateReplenishment
+      summary: Generate and evaluate replenishment options for one item
+      description: |
+        Generates candidate options (order quantity and order date), simulates each one over
+        `params.scenarios` random futures drawn from the demand forecast and the supplier
+        lead-time history, and returns every option with its metrics, ranked.
+        The same request with the same `params.seed` returns the same response.
+
+        The response lists the three best options plus the `no_order` baseline (if it is not
+        already among them). `rank` is the position among ALL evaluated options, so the
+        baseline can have a rank above 3.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReplenishmentRequest"
+            example:
+              request_id: "7b1c2d3e-0000-4000-8000-000000000001"
+              as_of: "2026-11-28"
+              currency: "USD"
+              item:
+                item_id: "PE-200"
+                uom: "kg"
+              current_state:
+                on_hand: 120
+                reserved: 0
+                on_order:
+                  - qty: 100
+                    expected_date: "2026-12-03"
+              history:
+                weekly_demand:
+                  - { week_start: "2026-07-20", qty: 44 }
+                  - { week_start: "2026-07-27", qty: 51 }
+                  - { week_start: "2026-08-03", qty: 47 }
+                  - { week_start: "2026-08-10", qty: 53 }
+                  - { week_start: "2026-08-17", qty: 46 }
+                  - { week_start: "2026-08-24", qty: 49 }
+                  - { week_start: "2026-08-31", qty: 52 }
+                  - { week_start: "2026-09-07", qty: 45 }
+                  - { week_start: "2026-09-14", qty: 50 }
+                  - { week_start: "2026-09-21", qty: 48 }
+                  - { week_start: "2026-09-28", qty: 43 }
+                  - { week_start: "2026-10-05", qty: 55 }
+                  - { week_start: "2026-10-12", qty: 47 }
+                  - { week_start: "2026-10-19", qty: 49 }
+                  - { week_start: "2026-10-26", qty: 46 }
+                  - { week_start: "2026-11-02", qty: 51 }
+                  - { week_start: "2026-11-09", qty: 48 }
+                  - { week_start: "2026-11-16", qty: 50 }
+                lead_time_days_samples: [5, 6, 7, 6, 8]
+              costs:
+                unit_cost: 10.5
+                holding_cost_per_unit_per_week: 0.2
+                stockout_cost_per_unit: 4.0
+                ordering_cost_per_order: 25.0
+              constraints:
+                min_order_qty: 50
+                order_multiple: 10
+                max_budget: 5000
+                max_stock: 900
+              params:
+                horizon_weeks: 12
+                scenarios: 1000
+                seed: 42
+      responses:
+        "200":
+          description: Options evaluated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReplenishmentResponse"
+              example:
+                request_id: "7b1c2d3e-0000-4000-8000-000000000001"
+                engine_version: "1.0.0"
+                generated_at: "2026-11-28T18:00:00Z"
+                currency: "USD"
+                recommended_option_id: "opt-1"
+                options:
+                  - option_id: "opt-1"
+                    rank: 1
+                    action:
+                      type: order
+                      order_qty: 350
+                      order_date: "2026-12-03"
+                    metrics:
+                      probability_no_stockout: 0.92
+                      expected_total_cost: 4100
+                      probability_overstock: 0.08
+                  - option_id: "opt-2"
+                    rank: 2
+                    action:
+                      type: order
+                      order_qty: 200
+                      order_date: "2026-11-28"
+                    metrics:
+                      probability_no_stockout: 0.78
+                      expected_total_cost: 5600
+                      probability_overstock: 0.02
+                  - option_id: "opt-3"
+                    rank: 3
+                    action:
+                      type: no_order
+                    metrics:
+                      probability_no_stockout: 0.41
+                      expected_total_cost: 11800
+                      probability_overstock: 0.0
+                assumptions:
+                  scenarios: 1000
+                  seed: 42
+                  horizon_weeks: 12
+                  history_weeks: 18
+                  forecast_weekly_demand_mean: 48
+                  forecast_weekly_demand_p10: 35
+                  forecast_weekly_demand_p90: 60
+                  lead_time_days_mean: 6.4
+                warnings: []
+        "422":
+          description: The request is well-formed JSON but cannot be evaluated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: INSUFFICIENT_HISTORY
+                  message: Not enough demand history to forecast.
+                  details: { weeks_received: 4, weeks_required: 12 }
+        "500":
+          description: Unexpected engine failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+components:
+  schemas:
+    ReplenishmentRequest:
+      type: object
+      additionalProperties: false
+      required: [request_id, as_of, currency, item, current_state, history, costs]
+      properties:
+        request_id:
+          type: string
+          description: Client-generated id, echoed in the response and used for audit.
+        as_of:
+          type: string
+          format: date
+          description: Date the state was read; the simulation starts here.
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+        item:
+          type: object
+          additionalProperties: false
+          required: [item_id, uom]
+          properties:
+            item_id:
+              type: string
+              description: Opaque identifier. The engine never interprets it.
+            uom:
+              type: string
+        current_state:
+          type: object
+          additionalProperties: false
+          required: [on_hand, on_order]
+          properties:
+            on_hand:
+              type: number
+              minimum: 0
+            reserved:
+              type: number
+              minimum: 0
+              default: 0
+            on_order:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [qty, expected_date]
+                properties:
+                  qty:
+                    type: number
+                    exclusiveMinimum: 0
+                  expected_date:
+                    type: string
+                    format: date
+        history:
+          type: object
+          additionalProperties: false
+          required: [weekly_demand, lead_time_days_samples]
+          properties:
+            weekly_demand:
+              type: array
+              description: One entry per week, oldest first. Weeks with no sales must be sent with qty 0.
+              items:
+                type: object
+                additionalProperties: false
+                required: [week_start, qty]
+                properties:
+                  week_start:
+                    type: string
+                    format: date
+                  qty:
+                    type: number
+                    minimum: 0
+            lead_time_days_samples:
+              type: array
+              description: Observed supplier lead times in days (order date to receipt date).
+              minItems: 1
+              items:
+                type: number
+                minimum: 0
+        costs:
+          type: object
+          additionalProperties: false
+          required: [unit_cost, holding_cost_per_unit_per_week, stockout_cost_per_unit, ordering_cost_per_order]
+          properties:
+            unit_cost:
+              type: number
+              minimum: 0
+            holding_cost_per_unit_per_week:
+              type: number
+              minimum: 0
+            stockout_cost_per_unit:
+              type: number
+              minimum: 0
+            ordering_cost_per_order:
+              type: number
+              minimum: 0
+        constraints:
+          type: object
+          additionalProperties: false
+          properties:
+            min_order_qty:
+              type: number
+              minimum: 0
+            order_multiple:
+              type: number
+              exclusiveMinimum: 0
+            max_budget:
+              type: number
+              minimum: 0
+              description: Hard ceiling on the order value. Options above it are never generated.
+            max_stock:
+              type: number
+              exclusiveMinimum: 0
+        params:
+          type: object
+          additionalProperties: false
+          properties:
+            horizon_weeks:
+              type: integer
+              minimum: 1
+              maximum: 52
+              default: 12
+            scenarios:
+              type: integer
+              minimum: 100
+              maximum: 10000
+              default: 1000
+            seed:
+              type: integer
+              description: Fixes the random draws so the same request returns the same response.
+    ReplenishmentResponse:
+      type: object
+      required: [request_id, engine_version, generated_at, currency, recommended_option_id, options, assumptions, warnings]
+      properties:
+        request_id:
+          type: string
+        engine_version:
+          type: string
+        generated_at:
+          type: string
+          format: date-time
+        currency:
+          type: string
+        recommended_option_id:
+          type: string
+          description: The `option_id` with rank 1.
+        options:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/Option"
+        assumptions:
+          $ref: "#/components/schemas/Assumptions"
+        warnings:
+          type: array
+          description: Machine-readable codes the client must show or log (for example `SHORT_HISTORY`).
+          items:
+            type: string
+    Option:
+      type: object
+      required: [option_id, rank, action, metrics]
+      properties:
+        option_id:
+          type: string
+        rank:
+          type: integer
+          minimum: 1
+          description: 1 is the recommended option. Ranking minimizes expected cost subject to the constraints.
+        action:
+          oneOf:
+            - type: object
+              required: [type, order_qty, order_date]
+              properties:
+                type:
+                  const: order
+                order_qty:
+                  type: number
+                  exclusiveMinimum: 0
+                order_date:
+                  type: string
+                  format: date
+            - type: object
+              required: [type]
+              properties:
+                type:
+                  const: no_order
+        metrics:
+          type: object
+          required: [probability_no_stockout, expected_total_cost, probability_overstock]
+          properties:
+            probability_no_stockout:
+              type: number
+              minimum: 0
+              maximum: 1
+              description: Share of simulated scenarios with no stockout over the horizon.
+            expected_total_cost:
+              type: number
+              minimum: 0
+              description: |
+                Mean over scenarios of ordering + holding + stockout cost. Purchase cost is
+                excluded on purpose: units are either sold (the cost passes through) or held
+                (the cost shows up as holding cost). Including it would make "order nothing"
+                look cheapest. Leftover stock after the horizon is only penalized through
+                holding cost, so `probability_overstock` should be read alongside it.
+            probability_overstock:
+              type: number
+              minimum: 0
+              maximum: 1
+              description: Share of scenarios where stock exceeds `constraints.max_stock` (0 when no max is given).
+    Assumptions:
+      type: object
+      required: [scenarios, seed, horizon_weeks, history_weeks, forecast_weekly_demand_mean, forecast_weekly_demand_p10, forecast_weekly_demand_p90, lead_time_days_mean]
+      properties:
+        scenarios:
+          type: integer
+        seed:
+          type: integer
+        horizon_weeks:
+          type: integer
+        history_weeks:
+          type: integer
+        forecast_weekly_demand_mean:
+          type: number
+        forecast_weekly_demand_p10:
+          type: number
+        forecast_weekly_demand_p90:
+          type: number
+        lead_time_days_mean:
+          type: number
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [INVALID_REQUEST, INSUFFICIENT_HISTORY, INFEASIBLE_CONSTRAINTS, INTERNAL]
+            message:
+              type: string
+            details:
+              type: object
+              additionalProperties: true

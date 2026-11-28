@@ -1,0 +1,70 @@
+"""Request models. They mirror openapi/v1.yaml; unknown fields are rejected on purpose."""
+
+from datetime import date
+from typing import Annotated, Optional
+
+from pydantic import BaseModel, ConfigDict, Field
+
+NonNegative = Annotated[float, Field(ge=0)]
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Item(Strict):
+    item_id: str
+    uom: str
+
+
+class OnOrder(Strict):
+    qty: float = Field(gt=0)
+    expected_date: date
+
+
+class CurrentState(Strict):
+    on_hand: NonNegative
+    reserved: NonNegative = 0
+    on_order: list[OnOrder]
+
+
+class WeeklyDemand(Strict):
+    week_start: date
+    qty: NonNegative
+
+
+class History(Strict):
+    weekly_demand: list[WeeklyDemand]
+    lead_time_days_samples: list[NonNegative] = Field(min_length=1)
+
+
+class Costs(Strict):
+    unit_cost: NonNegative
+    holding_cost_per_unit_per_week: NonNegative
+    stockout_cost_per_unit: NonNegative
+    ordering_cost_per_order: NonNegative
+
+
+class Constraints(Strict):
+    min_order_qty: Optional[NonNegative] = None
+    order_multiple: Optional[float] = Field(default=None, gt=0)
+    max_budget: Optional[NonNegative] = None
+    max_stock: Optional[float] = Field(default=None, gt=0)
+
+
+class Params(Strict):
+    horizon_weeks: int = Field(default=12, ge=1, le=52)
+    scenarios: int = Field(default=1000, ge=100, le=10000)
+    seed: Optional[int] = None
+
+
+class ReplenishmentRequest(Strict):
+    request_id: str
+    as_of: date
+    currency: str = Field(min_length=3, max_length=3)
+    item: Item
+    current_state: CurrentState
+    history: History
+    costs: Costs
+    constraints: Constraints = Field(default_factory=Constraints)
+    params: Params = Field(default_factory=Params)
