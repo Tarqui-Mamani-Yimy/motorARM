@@ -48,9 +48,10 @@ paths:
         lead-time history, and returns every option with its metrics, ranked.
         The same request with the same `params.seed` returns the same response.
 
-        The response lists the three best options plus the `no_order` baseline (if it is not
-        already among them). `rank` is the position among ALL evaluated options, so the
-        baseline can have a rank above 3.
+        Each order quantity is listed once, with its best order date, so the alternatives are
+        genuinely different decisions. The response lists the three best of them plus the
+        `no_order` baseline (if it is not already among them). `rank` is the position among
+        those distinct options, so the baseline can have a rank above 3.
       requestBody:
         required: true
         content:

@@ -51,6 +51,22 @@ def _sort_evaluated(evaluated: list, floor: float | None) -> tuple[list, bool]:
     )
 
 
+def _best_date_per_quantity(ranked: list) -> list:
+    """Keep the first (best-ranked) entry for each order quantity and for no_order.
+
+    Orders of the same size on different dates have nearly identical metrics; listing them all
+    would fill the top of the response with one decision instead of distinct alternatives.
+    """
+    seen: set[float | None] = set()
+    kept = []
+    for action, metrics in ranked:
+        key = None if action is None else action.qty
+        if key not in seen:
+            seen.add(key)
+            kept.append((action, metrics))
+    return kept
+
+
 def evaluate_replenishment(req: ReplenishmentRequest) -> dict:
     weeks = sorted(req.history.weekly_demand, key=lambda w: w.week_start)
     if len(weeks) < MIN_HISTORY_WEEKS:
@@ -103,6 +119,7 @@ def evaluate_replenishment(req: ReplenishmentRequest) -> dict:
         )
         evaluated.append((action, metrics))
     evaluated, achievable = _sort_evaluated(evaluated, req.constraints.min_service_level)
+    evaluated = _best_date_per_quantity(evaluated)
     if not achievable:
         warnings.append("SERVICE_LEVEL_NOT_ACHIEVABLE")
 
