@@ -1,30 +1,19 @@
 """Usage:
   python eval/run_eval.py resolver            # offline, item matching only
-  python eval/run_eval.py full                # real Bedrock + real engine (needs working AWS access)
+  python eval/run_eval.py full                # real LLM + real engine
+      ARM_LLM_PROVIDER=ollama python eval/run_eval.py full    # local model (default: bedrock)
 """
 
 import sys
-from datetime import date
-
 from arm_orchestrator.erp import FixtureERP
 from arm_orchestrator.evaluation import evaluate_orchestrator, evaluate_resolver, load_phrases, summarize
 
 
 def build_orchestrator():
-    from decision_engine.api import app
-    from fastapi.testclient import TestClient
+    """LLM from ARM_LLM_PROVIDER (bedrock by default, or ollama), engine in-process."""
+    from arm_orchestrator.bootstrap import build_orchestrator as build
 
-    from arm_orchestrator.flow import Orchestrator
-    from arm_orchestrator.llm import BedrockLLM
-
-    client = TestClient(app)
-
-    class InProcessEngine:
-        def evaluate_replenishment(self, request):
-            response = client.post("/v1/decisions/replenishment", json=request)
-            return response.status_code, response.json()
-
-    return Orchestrator(llm=BedrockLLM(), erp=FixtureERP(), engine=InProcessEngine(), today=date.today)
+    return build()
 
 
 def main(mode: str) -> int:

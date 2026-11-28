@@ -14,6 +14,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+serve = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]
 dev = [
   "pytest>=8",
   "pyyaml>=6",

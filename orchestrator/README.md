@@ -23,8 +23,35 @@ Design rules:
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -e '.[dev]' -e ../engine
+.venv/bin/pip install -e '.[dev,serve]' -e ../engine
 ```
+
+## Try it locally (no AWS needed)
+
+With [Ollama](https://ollama.com) and a small model (`ollama pull qwen3:4b-instruct`):
+
+```bash
+ARM_LLM_PROVIDER=ollama .venv/bin/uvicorn arm_orchestrator.server:app --port 8100
+# open http://localhost:8100 (chat page), or:
+curl -s localhost:8100/v1/chat -H 'content-type: application/json' \
+  -d '{"message":"¿Qué hago con el polietileno PE-200?"}'
+```
+
+The engine runs in-process unless `ARM_ENGINE_URL` points to the engine service. Data comes from
+`FixtureERP` (4 items) until the ERPNext client exists. A 4B model on CPU takes tens of seconds per
+answer and is weaker than Sonnet at extracting the item; the number guard and the template fallback
+keep the numbers right either way.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ARM_LLM_PROVIDER` | `bedrock` | `bedrock` or `ollama` |
+| `ARM_LLM_MODEL_ID` | provider default | Bedrock inference profile, or Ollama model name |
+| `OLLAMA_HOST` | `http://localhost:11434` | Ollama server |
+| `ARM_ENGINE_URL` | unset (in-process) | Base URL of the engine service |
+| `ARM_ENGINE_API_KEY` | unset | Sent as `X-API-Key` to the engine |
+
+Endpoints: `GET /` (chat page), `POST /v1/chat` (`{"message": "..."}` -> `kind`, `text`,
+`used_fallback`, `item`), `GET /v1/health`.
 
 ## Test
 
@@ -60,4 +87,4 @@ measurement. Add phrases from real users when available. Tests gate the offline 
 - No voice (speech-to-text / text-to-speech).
 - No ERPNext client: only `FixtureERP`.
 - No draft creation in the ERP and no audit log.
-- A `full` evaluation run with a real LLM (blocked by the AWS billing issue below).
+- A `full` evaluation run with Sonnet 5.5 on Bedrock (blocked by the AWS billing issue). It has been run with a local Ollama model only.

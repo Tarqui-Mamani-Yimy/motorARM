@@ -9,6 +9,8 @@ from .models import Constraints
 
 COVER_WEEKS = (1, 2, 3, 4, 6, 8)
 ORDER_DELAYS_DAYS = (0, 7, 14, 21, 28)
+# Margins over the net shortfall for the orders that cover the whole horizon.
+HORIZON_COVER_MARGINS = (1.0, 1.2, 1.4)
 EPSILON = 1e-9
 
 
@@ -86,6 +88,14 @@ def generate_orders(
         for weeks in COVER_WEEKS:
             qty = max(_ceil_to(_demand_over(weekly_means, weeks), step), smallest)
             quantities.add(min(qty, cap_qty))
+        # One order is the only replenishment inside the horizon, so also offer orders that cover
+        # all of it. Without them, a low-stock item can never reach any service level and every
+        # option shows the same ~0% no-stockout probability.
+        shortfall = sum(weekly_means) - position
+        if shortfall > 0:
+            for margin in HORIZON_COVER_MARGINS:
+                qty = max(_ceil_to(shortfall * margin, step), smallest)
+                quantities.add(min(qty, cap_qty))
 
     delays = [d for d in ORDER_DELAYS_DAYS if d < horizon_weeks * 7]
     orders = [OrderAction(qty=q, delay_days=d) for q in sorted(quantities) for d in delays]

@@ -13,8 +13,9 @@ def quantities(weekly_means):
     return {o.qty for o in orders}
 
 
-def test_flat_forecast_gives_the_same_candidates_as_multiples_of_the_mean():
-    assert quantities([50.0] * 12) == {50.0, 100.0, 150.0, 200.0, 300.0, 400.0}
+def test_flat_forecast_gives_multiples_of_the_mean_plus_orders_that_cover_the_horizon():
+    # 1,2,3,4,6,8 weeks of cover; then the whole 12-week horizon (600) with 0%, 20% and 40% margin.
+    assert quantities([50.0] * 12) == {50.0, 100.0, 150.0, 200.0, 300.0, 400.0, 600.0, 720.0, 840.0}
 
 
 def test_a_coming_peak_pushes_the_candidate_quantities_up():
