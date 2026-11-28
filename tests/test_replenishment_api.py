@@ -79,7 +79,9 @@ def test_assumptions_describe_the_run():
 
 
 def test_options_are_ranked_by_expected_cost_and_recommended_is_rank_one():
-    body = post(make_request()).json()
+    req = make_request()
+    req["constraints"].pop("min_service_level")  # without a floor, ranking is by cost alone
+    body = post(req).json()
     options = body["options"]
     ranks = [o["rank"] for o in options]
     assert ranks == sorted(ranks)

@@ -50,6 +50,7 @@ class Constraints(Strict):
     order_multiple: Optional[float] = Field(default=None, gt=0)
     max_budget: Optional[NonNegative] = None
     max_stock: Optional[float] = Field(default=None, gt=0)
+    min_service_level: Optional[float] = Field(default=None, ge=0, le=1)
 
 
 class Params(Strict):

@@ -101,6 +101,7 @@ paths:
                 order_multiple: 10
                 max_budget: 5000
                 max_stock: 900
+                min_service_level: 0.9
               params:
                 horizon_weeks: 12
                 scenarios: 1000
@@ -287,6 +288,17 @@ components:
             max_stock:
               type: number
               exclusiveMinimum: 0
+            min_service_level:
+              type: number
+              minimum: 0
+              maximum: 1
+              description: |
+                Minimum acceptable `probability_no_stockout`. Options that meet it are ranked
+                first (by expected cost); options that do not are ranked after them. If no option
+                can meet it, the response is still 200: options are ranked by highest
+                `probability_no_stockout` and `warnings` contains `SERVICE_LEVEL_NOT_ACHIEVABLE`.
+                Without this field, ranking is by expected cost alone, which can favor options
+                with a low service level when `stockout_cost_per_unit` is low.
         params:
           type: object
           additionalProperties: false
@@ -329,7 +341,10 @@ components:
           $ref: "#/components/schemas/Assumptions"
         warnings:
           type: array
-          description: Machine-readable codes the client must show or log (for example `SHORT_HISTORY`).
+          description: |
+            Machine-readable codes the client must show or log. Known codes: `SHORT_HISTORY`,
+            `MAX_STOCK_BLOCKS_ORDERS` (current stock leaves no room for an order) and
+            `SERVICE_LEVEL_NOT_ACHIEVABLE` (no option meets `constraints.min_service_level`).
           items:
             type: string
     Option:
@@ -341,7 +356,10 @@ components:
         rank:
           type: integer
           minimum: 1
-          description: 1 is the recommended option. Ranking minimizes expected cost subject to the constraints.
+          description: |
+            1 is the recommended option. Ranking minimizes expected cost subject to the
+            constraints; when `constraints.min_service_level` is set, options that meet it rank
+            before those that do not.
         action:
           oneOf:
             - type: object

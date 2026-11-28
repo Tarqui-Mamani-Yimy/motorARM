@@ -15,6 +15,7 @@ from .simulate import Metrics, draw_scenarios, scheduled_arrivals, simulate
 MIN_HISTORY_WEEKS = 12
 SHORT_HISTORY_WEEKS = 26
 TOP_OPTIONS = 3
+EPSILON = 1e-9
 
 
 def _number(value: float) -> float | int:
@@ -27,6 +28,27 @@ def _rank_key(entry: tuple[OrderAction | None, Metrics]):
     qty = action.qty if action else 0.0
     delay = action.delay_days if action else 0
     return (metrics.expected_total_cost, -metrics.probability_no_stockout, qty, delay)
+
+
+def _sort_evaluated(evaluated: list, floor: float | None) -> tuple[list, bool]:
+    """Rank options. Returns (sorted options, whether the service-level floor is achievable).
+
+    Without a floor: by expected cost. With a floor: options that meet it come first, by
+    expected cost. If none meets it, fall back to the highest service level so the caller
+    still gets the best effort, and report it through a warning.
+    """
+    if floor is None:
+        return sorted(evaluated, key=_rank_key), True
+
+    def meets(metrics: Metrics) -> bool:
+        return metrics.probability_no_stockout >= floor - EPSILON
+
+    if any(meets(metrics) for _, metrics in evaluated):
+        return sorted(evaluated, key=lambda e: (not meets(e[1]), *_rank_key(e))), True
+    return (
+        sorted(evaluated, key=lambda e: (-e[1].probability_no_stockout, *_rank_key(e))),
+        False,
+    )
 
 
 def evaluate_replenishment(req: ReplenishmentRequest) -> dict:
@@ -80,7 +102,9 @@ def evaluate_replenishment(req: ReplenishmentRequest) -> dict:
             max_stock=req.constraints.max_stock,
         )
         evaluated.append((action, metrics))
-    evaluated.sort(key=_rank_key)
+    evaluated, achievable = _sort_evaluated(evaluated, req.constraints.min_service_level)
+    if not achievable:
+        warnings.append("SERVICE_LEVEL_NOT_ACHIEVABLE")
 
     ranked = [(rank, action, metrics) for rank, (action, metrics) in enumerate(evaluated, start=1)]
     shown = [entry for entry in ranked if entry[0] <= TOP_OPTIONS]
